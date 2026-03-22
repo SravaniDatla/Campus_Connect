@@ -6,12 +6,340 @@
     <title>Faculty Coordinator Dashboard - CampusConnect</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* ── Hamburger Button ── */
+        .hamburger-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 5px;
+            padding: 8px;
+            margin-right: 12px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+        .hamburger-btn:hover { background: rgba(255,255,255,0.15); }
+        .hamburger-btn span {
+            display: block;
+            width: 22px;
+            height: 2.5px;
+            background: #2563eb;
+            border-radius: 2px;
+            transition: 0.3s;
+        }
+
+        /* ── Sidebar Overlay ── */
+        .sidebar-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            z-index: 1100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        .sidebar-overlay.open { opacity: 1; pointer-events: all; }
+
+        /* ── Sidebar Panel ── */
+        .sidebar-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 260px;
+            height: 100vh;
+            background: #1a1a2e;
+            color: #fff;
+            z-index: 1200;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 4px 0 20px rgba(0,0,0,0.3);
+        }
+        .sidebar-panel.open { transform: translateX(0); }
+        .sidebar-header {
+            padding: 20px 20px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sidebar-header h3 { margin: 0; font-size: 1.1rem; color: #a78bfa; }
+        .sidebar-close-btn {
+            background: none;
+            border: none;
+            color: #fff;
+            font-size: 1.4rem;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .sidebar-nav { padding: 16px 0; flex: 1; }
+        .sidebar-nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 20px;
+            color: #ccc;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-family: 'Poppins', sans-serif;
+            border-left: 3px solid transparent;
+            transition: all 0.2s;
+            text-decoration: none;
+            background: none;
+            border: none;
+            width: 100%;
+            text-align: left;
+            border-left: 3px solid transparent;
+        }
+        .sidebar-nav-item:hover {
+            background: rgba(167,139,250,0.12);
+            color: #fff;
+            border-left-color: #a78bfa;
+        }
+        .sidebar-nav-item .sidebar-icon { font-size: 1.2rem; }
+
+        /* ── Analysis Dashboard Screen ── */
+        #analysisDashboardScreen {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 900;
+            background: #f0f2f8;
+            overflow-y: auto;
+        }
+        .analysis-topbar {
+            background: #ffffff;
+            color: #1f2937;
+            padding: 10px 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .analysis-topbar h2 { margin: 0; font-size: 1.15rem; font-weight: 600; flex: 1; color: #2563eb; }
+        .analysis-back-btn {
+            background: #2563eb;
+            border: none;
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .analysis-back-btn:hover { background: #1d4ed8; }
+        .analysis-body { padding: 18px; }
+        .analysis-charts-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+        @media (max-width: 700px) { .analysis-charts-row { grid-template-columns: 1fr; } }
+        .analysis-card {
+            background: #fff;
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+            min-height: 300px;
+        }
+        .analysis-card h4 {
+            margin: 0 0 16px;
+            font-size: 0.95rem;
+            color: #555;
+            font-weight: 500;
+            text-align: center;
+        }
+        .analysis-chart-wrap {
+            position: relative;
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .analysis-stats-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        @media (max-width: 600px) { .analysis-stats-row { grid-template-columns: 1fr 1fr; } }
+        .analysis-stat-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 16px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+            text-align: center;
+        }
+        .analysis-stat-card .stat-label {
+            font-size: 0.78rem;
+            color: #888;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .analysis-stat-card .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+        .analysis-bottom-row {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 16px;
+        }
+        @media (max-width: 600px) { .analysis-bottom-row { grid-template-columns: 1fr; } }
+        .analysis-highlight-card {
+            background: #fff;
+            border-radius: 12px;
+            padding: 20px 18px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.07);
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+        .analysis-highlight-card .icon {
+            font-size: 2rem;
+            min-width: 40px;
+            text-align: center;
+        }
+        .analysis-highlight-card .highlight-info { flex: 1; }
+        .analysis-highlight-card .highlight-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #1a1a2e;
+        }
+        .analysis-highlight-card .highlight-label {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 2px;
+        }
+    </style>
 </head>
 <body class="dashboard-page faculty-dashboard-page">
+    <!-- Sidebar Overlay -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+    <!-- Sidebar Panel -->
+    <div class="sidebar-panel" id="sidebarPanel">
+        <div class="sidebar-header">
+            <h3>&#9776; Menu</h3>
+            <button class="sidebar-close-btn" onclick="closeSidebar()" aria-label="Close sidebar">&times;</button>
+        </div>
+        <nav class="sidebar-nav">
+            <button class="sidebar-nav-item" onclick="openEventsDashboard()">
+                <span class="sidebar-icon">&#128197;</span>
+                Events Dashboard
+            </button>
+            <button class="sidebar-nav-item" onclick="openAnalysisDashboard()">
+                <span class="sidebar-icon">&#128200;</span>
+                Analysis Dashboard
+            </button>
+        </nav>
+    </div>
+
+    <!-- Analysis Dashboard Screen -->
+    <div id="analysisDashboardScreen">
+        <div class="analysis-topbar">
+            <button class="analysis-back-btn" onclick="closeAnalysisDashboard()">
+                &#8592; Back
+            </button>
+            <h2>&#9776; CampusConnect</h2>
+            <span id="analysisUserName" style="font-size:0.9rem; color:#111827;"></span>
+        </div>
+        <div class="analysis-body">
+            <!-- Charts Row -->
+            <div class="analysis-charts-row">
+                <div class="analysis-card">
+                    <h4>Event Approval Overview</h4>
+                    <div class="analysis-chart-wrap">
+                        <canvas id="approvalPieChart"></canvas>
+                    </div>
+                    <div style="display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:0.8rem;">
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#4CAF50;border-radius:2px;margin-right:4px;"></span>Approved Events</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#f44336;border-radius:2px;margin-right:4px;"></span>Denied Events</span>
+                    </div>
+                </div>
+                <div class="analysis-card">
+                    <h4>Registration Coverage</h4>
+                    <div class="analysis-chart-wrap">
+                        <canvas id="registrationPieChart"></canvas>
+                    </div>
+                    <div style="display:flex;justify-content:center;gap:16px;margin-top:12px;font-size:0.8rem;">
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#2196F3;border-radius:2px;margin-right:4px;"></span>Events with Registrations</span>
+                        <span><span style="display:inline-block;width:12px;height:12px;background:#90A4AE;border-radius:2px;margin-right:4px;"></span>Events without Registrations</span>
+                    </div>
+                </div>
+            </div>
+            <!-- Stats Row 1 -->
+            <div class="analysis-stats-row">
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Total Events</div>
+                    <div class="stat-value" id="anlTotalEvents">-</div>
+                </div>
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Approved</div>
+                    <div class="stat-value" style="color:#4CAF50;" id="anlApproved">-</div>
+                </div>
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Denied</div>
+                    <div class="stat-value" style="color:#f44336;" id="anlDenied">-</div>
+                </div>
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Total Registrations</div>
+                    <div class="stat-value" id="anlTotalReg">-</div>
+                </div>
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Approved Events</div>
+                    <div class="stat-value" id="anlApprovedEvt">-</div>
+                </div>
+                <div class="analysis-stat-card">
+                    <div class="stat-label">Avg. Registrations/Event</div>
+                    <div class="stat-value" id="anlAvgReg">-</div>
+                </div>
+            </div>
+            <!-- Bottom Highlight Cards -->
+            <div class="analysis-bottom-row">
+                <div class="analysis-highlight-card">
+                    <div class="icon" style="color:#4CAF50;">&#10003;</div>
+                    <div class="highlight-info">
+                        <div class="highlight-value" id="anlApprovalRate">-</div>
+                        <div class="highlight-label">Approval Rate</div>
+                    </div>
+                </div>
+                <div class="analysis-highlight-card">
+                    <div class="icon" style="color:#1f3a93;">&#128101;</div>
+                    <div class="highlight-info">
+                        <div class="highlight-value" id="anlUniqueStudents">-</div>
+                        <div class="highlight-label">Unique Students</div>
+                    </div>
+                </div>
+                <div class="analysis-highlight-card">
+                    <div class="icon" style="color:#6b7280;">&#9203;</div>
+                    <div class="highlight-info">
+                        <div class="highlight-value" id="anlPendingReq">-</div>
+                        <div class="highlight-label">Pending Requests</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Navigation Bar -->
     <nav class="navbar faculty-navbar">
         <div class="nav-container">
-            <div class="nav-logo">
+            <div class="nav-logo" style="display:flex;align-items:center;gap:4px;">
+                <button class="hamburger-btn" onclick="openSidebar()" aria-label="Open menu">
+                    <span></span><span></span><span></span>
+                </button>
                 <a href="/index.html">
                     <h2>CampusConnect</h2>
                 </a>
@@ -711,6 +1039,128 @@
                 }
             } catch (error) {
                 console.error('Error updating stats:', error);
+            }
+        }
+
+        // ── Sidebar ──
+        function openSidebar() {
+            document.getElementById('sidebarPanel').classList.add('open');
+            document.getElementById('sidebarOverlay').classList.add('open');
+        }
+        function closeSidebar() {
+            document.getElementById('sidebarPanel').classList.remove('open');
+            document.getElementById('sidebarOverlay').classList.remove('open');
+        }
+
+        // ── Analysis Dashboard ──
+        let _approvalChart = null;
+        let _registrationChart = null;
+
+        function showMainFacultyDashboard() {
+            const main = document.querySelector('.dashboard-main');
+            const header = document.querySelector('.dashboard-header');
+
+            if (header) header.style.display = '';
+            if (main) main.style.display = '';
+            document.getElementById('analysisDashboardScreen').style.display = 'none';
+        }
+
+        function showAnalysisDashboardScreen() {
+            const main = document.querySelector('.dashboard-main');
+            const header = document.querySelector('.dashboard-header');
+
+            if (header) header.style.display = 'none';
+            if (main) main.style.display = 'none';
+            document.getElementById('analysisDashboardScreen').style.display = 'block';
+        }
+
+        async function openAnalysisDashboard() {
+            closeSidebar();
+            showAnalysisDashboardScreen();
+            // Sync user name
+            const userName = document.getElementById('userName');
+            if (userName) document.getElementById('analysisUserName').textContent = userName.textContent;
+            await renderAnalysis();
+        }
+
+        function closeAnalysisDashboard() {
+            showMainFacultyDashboard();
+        }
+
+        function openEventsDashboard() {
+            closeSidebar();
+            showMainFacultyDashboard();
+        }
+
+        async function renderAnalysis() {
+            try {
+                const [eventsResp, regResp] = await Promise.all([
+                    fetch('/api/events', { credentials: 'include' }),
+                    fetch('/api/registrations', { credentials: 'include' }).catch(() => null)
+                ]);
+
+                const events = eventsResp.ok ? await eventsResp.json() : [];
+                const registrations = (regResp && regResp.ok) ? await regResp.json() : [];
+
+                const total = events.length;
+                const approved = events.filter(e => e.status === 'approved').length;
+                const denied = events.filter(e => e.status === 'denied').length;
+                const pending = events.filter(e => e.status === 'pending').length;
+                const totalReg = Array.isArray(registrations) ? registrations.length : 0;
+                const avgReg = approved > 0 ? (totalReg / approved).toFixed(1) : '0.0';
+                const approvalRate = total > 0 ? ((approved / total) * 100).toFixed(1) + '%' : '0.0%';
+
+                // Events with at least 1 registration
+                const eventIdsWithReg = new Set(Array.isArray(registrations) ? registrations.map(r => r.event_id) : []);
+                const eventsWithReg = events.filter(e => eventIdsWithReg.has(e.id)).length;
+                const eventsWithoutReg = total - eventsWithReg;
+
+                // Unique students
+                const uniqueStudents = new Set(Array.isArray(registrations) ? registrations.map(r => r.user_id || r.student_id) : []).size;
+
+                // Keep updates null-safe so one missing element never blocks charts.
+                const setText = (id, value) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = value;
+                };
+
+                setText('anlTotalEvents', total);
+                setText('anlApproved', approved);
+                setText('anlDenied', denied);
+                setText('anlTotalReg', totalReg);
+                setText('anlApprovedEvt', approved);
+                setText('anlAvgReg', avgReg);
+                setText('anlApprovalRate', approvalRate);
+                setText('anlUniqueStudents', uniqueStudents);
+                setText('anlPendingReq', pending);
+
+                // Destroy old charts if re-opening
+                if (_approvalChart) { _approvalChart.destroy(); _approvalChart = null; }
+                if (_registrationChart) { _registrationChart.destroy(); _registrationChart = null; }
+
+                // Approval pie chart
+                const ctxA = document.getElementById('approvalPieChart').getContext('2d');
+                _approvalChart = new Chart(ctxA, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Approved Events', 'Denied Events'],
+                        datasets: [{ data: [approved, denied], backgroundColor: ['#4CAF50', '#f44336'], borderWidth: 2, borderColor: '#fff' }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+
+                // Registration coverage pie chart
+                const ctxR = document.getElementById('registrationPieChart').getContext('2d');
+                _registrationChart = new Chart(ctxR, {
+                    type: 'pie',
+                    data: {
+                        labels: ['Events with Registrations', 'Events without Registrations'],
+                        datasets: [{ data: [eventsWithReg, eventsWithoutReg], backgroundColor: ['#2196F3', '#90A4AE'], borderWidth: 2, borderColor: '#fff' }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+                });
+            } catch (err) {
+                console.error('Analysis render error:', err);
             }
         }
 
