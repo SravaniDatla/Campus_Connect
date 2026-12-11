@@ -1,4 +1,6 @@
 Flask
+Flask-CORS
 PyMySQL
 gunicorn
 cryptography
+python-dotenv
