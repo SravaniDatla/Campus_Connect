@@ -4,3 +4,4 @@ PyMySQL
 gunicorn
 cryptography
 python-dotenv
+bcrypt
